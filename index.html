@@ -3,374 +3,209 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MGMP Data Viewer - Filter Institusi</title>
+    <title>Data Akun Peserta</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Library untuk PDF -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
     <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+        }
         .loader {
             border-top-color: #3b82f6;
-            animation: spinner 1s linear infinite;
+            animation: spinner 1.5s linear infinite;
         }
         @keyframes spinner {
             0% { transform: rotate(0deg); }
             100% { transform: rotate(360deg); }
         }
-        .table-container::-webkit-scrollbar {
-            height: 8px;
-        }
-        .table-container::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
-            border-radius: 4px;
-        }
-        #instDropdown {
-            max-height: 250px;
-            overflow-y: auto;
-            z-index: 50;
-        }
-        .dropdown-item:hover {
-            background-color: #f3f4f6;
-        }
     </style>
 </head>
-<body class="bg-slate-50 min-h-screen font-sans">
+<body class="bg-gray-50 min-h-screen text-gray-900">
 
-    <div class="container mx-auto px-4 py-8 max-w-5xl">
+    <div class="max-w-7xl mx-auto px-4 py-8">
         <!-- Header -->
-        <div class="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div class="text-left">
-                <h1 class="text-3xl font-extrabold text-slate-800 tracking-tight">Data Akses Pengguna</h1>
-                <p class="text-slate-500 italic text-sm">Sinkronisasi Otomatis Kolom F (Institusi)</p>
+        <header class="mb-8 text-center md:text-left">
+            <h1 class="text-3xl font-bold text-blue-800">Daftar Akun Peserta</h1>
+            <p class="text-gray-600 mt-2">Menampilkan data Username dan Password berdasarkan pendaftaran.</p>
+        </header>
+
+        <!-- Search and Stats -->
+        <div class="bg-white rounded-xl shadow-sm p-4 mb-6 border border-gray-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div class="relative flex-1">
+                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                    <i data-lucide="search" class="h-5 w-5 text-gray-400"></i>
+                </div>
+                <input type="text" id="searchInput" 
+                    placeholder="Cari Nama, Sekolah, atau Ruang..." 
+                    class="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all">
             </div>
-            <div class="flex gap-2">
-                <button id="refreshBtn" class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 px-4 py-2 rounded-lg transition-all flex items-center gap-2 text-sm font-semibold shadow-sm">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
-                    Segarkan
-                </button>
-                <button id="exportPdfBtn" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg transition-all flex items-center gap-2 shadow-md text-sm font-semibold">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
-                    Cetak PDF
-                </button>
+            <div class="text-sm font-medium text-gray-500 bg-gray-100 px-4 py-2 rounded-lg">
+                Total Data: <span id="rowCount" class="text-blue-600">0</span>
             </div>
         </div>
 
-        <!-- Statistik Kartu -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
-                <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Total Seluruh Peserta</p>
-                <p id="statTotalAll" class="text-2xl font-black text-slate-800">0</p>
-            </div>
-            <div class="bg-blue-600 p-4 rounded-2xl shadow-md border border-blue-700">
-                <p class="text-[10px] font-bold text-blue-100 uppercase tracking-widest">Peserta Terfilter</p>
-                <p id="statTotalFiltered" class="text-2xl font-black text-white">0</p>
-            </div>
-            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
-                <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Institusi Aktif</p>
-                <p id="statActiveInst" class="text-sm font-bold text-slate-700 truncate mt-1">Semua Institusi</p>
+        <!-- Loading State -->
+        <div id="loading" class="flex flex-col items-center justify-center py-20">
+            <div class="loader ease-linear rounded-full border-4 border-t-4 border-gray-200 h-12 w-12 mb-4"></div>
+            <p class="text-gray-500 animate-pulse">Mengambil data dari server...</p>
+        </div>
+
+        <!-- Error State -->
+        <div id="error" class="hidden bg-red-50 border-l-4 border-red-500 p-4 mb-6">
+            <div class="flex items-center">
+                <i data-lucide="alert-circle" class="h-5 w-5 text-red-500 mr-2"></i>
+                <p class="text-red-700 font-medium">Gagal memuat data. Silakan coba segarkan halaman.</p>
             </div>
         </div>
 
-        <!-- Filter Area -->
-        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 mb-6 grid grid-cols-1 md:grid-cols-2 gap-6">
-            <!-- Filter Institusi -->
-            <div class="relative">
-                <label class="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Pilih Institusi</label>
-                <div class="relative">
-                    <input type="text" id="instSearch" placeholder="Ketik nama sekolah/institusi..." autocomplete="off" class="w-full border-slate-200 rounded-xl shadow-sm focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 p-3 bg-slate-50 border text-sm transition-all">
-                    <button id="clearInst" class="absolute right-3 top-3 text-slate-400 hover:text-red-500 hidden">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd" />
-                        </svg>
-                    </button>
-                </div>
-                <!-- Dropdown List -->
-                <div id="instDropdown" class="hidden absolute w-full bg-white mt-2 rounded-xl shadow-2xl border border-slate-100 py-2 ring-1 ring-black/5">
-                    <!-- Items injected here -->
-                </div>
-            </div>
-
-            <!-- Pencarian Umum -->
-            <div>
-                <label class="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Cari Nama / Kelas / User</label>
-                <input type="text" id="generalSearch" placeholder="Cari data spesifik..." class="w-full border-slate-200 rounded-xl shadow-sm focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 p-3 bg-slate-50 border text-sm transition-all">
-            </div>
-        </div>
-
-        <!-- Table Display -->
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-            <div id="loading" class="flex flex-col items-center justify-center py-20">
-                <div class="loader ease-linear rounded-full border-4 border-t-4 border-slate-100 h-12 w-12 mb-4"></div>
-                <p class="text-slate-400 font-medium animate-pulse">Mengambil data dari server...</p>
-            </div>
-
-            <div id="error" class="hidden p-12 text-center">
-                <div class="bg-red-50 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <span class="text-red-500 text-2xl">⚠️</span>
-                </div>
-                <p class="text-slate-800 font-bold text-lg">Gagal Memuat Data</p>
-                <p class="text-slate-500 text-sm mt-1">Periksa publikasi CSV pada Google Sheets Anda.</p>
-            </div>
-
-            <div id="tableWrapper" class="hidden table-container overflow-x-auto">
-                <table id="mainTable" class="w-full text-left border-collapse table-auto">
-                    <thead>
-                        <tr class="bg-slate-50/50 border-b border-slate-100">
-                            <th class="px-6 py-4 text-[11px] font-bold text-slate-400 uppercase tracking-widest w-16 text-center">No</th>
-                            <th class="px-6 py-4 text-[11px] font-bold text-slate-400 uppercase tracking-widest">Nama Lengkap</th>
-                            <th class="px-6 py-4 text-[11px] font-bold text-slate-400 uppercase tracking-widest">Kelas</th>
-                            <th class="px-6 py-4 text-[11px] font-bold text-slate-400 uppercase tracking-widest">Username</th>
-                            <th class="px-6 py-4 text-[11px] font-bold text-slate-400 uppercase tracking-widest text-center">Password</th>
+        <!-- Table Container -->
+        <div id="tableContainer" class="hidden bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead class="bg-gray-50 border-b border-gray-200">
+                        <tr>
+                            <th class="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">No.</th>
+                            <th class="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Nama Lengkap</th>
+                            <th class="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Sekolah</th>
+                            <th class="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Ruang</th>
+                            <th class="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Username</th>
+                            <th class="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Password</th>
+                            <th class="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wider text-center">Aksi</th>
                         </tr>
                     </thead>
-                    <tbody id="tableBody" class="divide-y divide-slate-50"></tbody>
+                    <tbody id="tableBody" class="divide-y divide-gray-200">
+                        <!-- Data will be injected here -->
+                    </tbody>
                 </table>
             </div>
-
-            <div id="emptyState" class="hidden text-center py-20">
-                <p class="text-slate-400 italic">Data tidak ditemukan untuk kriteria ini.</p>
-            </div>
         </div>
-        
-        <div class="mt-8 pt-6 border-t border-slate-200 flex flex-col md:flex-row justify-between items-center gap-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-            <p>© 2024 MGMP Indonesia - Sistem Informasi Data</p>
-            <p id="statsDisplay" class="bg-slate-100 px-3 py-1 rounded-full text-slate-500 tracking-normal capitalize">Status: Siap</p>
+
+        <!-- Empty Search Result -->
+        <div id="noResults" class="hidden text-center py-20 bg-white rounded-xl border border-dashed border-gray-300">
+            <i data-lucide="user-x" class="h-12 w-12 text-gray-300 mx-auto mb-4"></i>
+            <p class="text-gray-500">Data yang Anda cari tidak ditemukan.</p>
         </div>
     </div>
 
     <script>
-        // Link Google Sheet (Pastikan ini benar dan dipublikasikan sebagai CSV)
-        const CSV_URL = `https://docs.google.com/spreadsheets/d/e/2PACX-1vQOiI23LjJxiw3t8K9g4ce_NJDW07YzzsFWM0T0-BeA622Ir2YP3jhtLEhMDQmlSXErXxbWn5vBUmKY/pub?gid=504487064&single=true&output=csv`;
-
+        const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRkoUCXEKBHiDFkmpQGUyyszJGSfKBrjggEgK97kgwvTQc_qJMERr3oNXfojtViKnFsTo476R_DqGco/pub?gid=10229048&single=true&output=csv';
+        
         let masterData = [];
-        let listInstitusi = [];
-        let activeInstitusi = "";
-        let filteredData = [];
 
-        const elements = {
-            tableBody: document.getElementById('tableBody'),
-            tableWrapper: document.getElementById('tableWrapper'),
-            instSearch: document.getElementById('instSearch'),
-            instDropdown: document.getElementById('instDropdown'),
-            clearInst: document.getElementById('clearInst'),
-            generalSearch: document.getElementById('generalSearch'),
-            loading: document.getElementById('loading'),
-            error: document.getElementById('error'),
-            empty: document.getElementById('emptyState'),
-            stats: document.getElementById('statsDisplay'),
-            // Statistik baru
-            statTotalAll: document.getElementById('statTotalAll'),
-            statTotalFiltered: document.getElementById('statTotalFiltered'),
-            statActiveInst: document.getElementById('statActiveInst')
-        };
-
-        function parseCSV(text) {
-            const rows = [];
-            let row = [];
-            let current = "";
-            let inQuotes = false;
-
-            for (let i = 0; i < text.length; i++) {
-                const char = text[i];
-                if (char === '"') inQuotes = !inQuotes;
-                else if (char === ',' && !inQuotes) {
-                    row.push(current.trim());
-                    current = "";
-                } else if ((char === '\n' || char === '\r') && !inQuotes) {
-                    if (current !== "" || row.length > 0) {
-                        row.push(current.trim());
-                        rows.push(row);
-                        row = [];
-                        current = "";
-                    }
-                } else {
-                    current += char;
-                }
-            }
-            if (row.length > 0) {
-                row.push(current.trim());
-                rows.push(row);
-            }
-            return rows;
-        }
-
-        async function initData() {
-            toggleLoader(true);
-            elements.error.classList.add('hidden');
-            elements.tableWrapper.classList.add('hidden');
-            
+        async function fetchData() {
             try {
-                const res = await fetch(CSV_URL);
-                if (!res.ok) throw new Error();
-                const text = await res.text();
-                const rows = parseCSV(text);
-
-                // Mapping: A[0]:Username, B[1]:Pass, C[2]:Nama, D[3]:Kelas, F[5]:Inst
-                masterData = rows.slice(1).map(r => ({
-                    username: r[0] || '-',
-                    password: r[1] || '-',
-                    nama: r[2] || '-',
-                    kelas: r[3] || '-',
-                    institusi: r[5] || 'Tanpa Institusi'
-                })).filter(item => item.nama !== '-' && item.nama !== '');
+                const response = await fetch(CSV_URL);
+                if (!response.ok) throw new Error('Network response was not ok');
                 
-                listInstitusi = [...new Set(masterData.map(d => d.institusi))].sort();
-                
-                // Set total awal
-                elements.statTotalAll.textContent = masterData.length;
-                
-                applyFilters();
+                const csvData = await response.text();
+                processData(csvData);
             } catch (err) {
-                console.error(err);
-                elements.error.classList.remove('hidden');
-            } finally {
-                toggleLoader(false);
+                console.error('Fetch error:', err);
+                document.getElementById('loading').classList.add('hidden');
+                document.getElementById('error').classList.remove('hidden');
             }
         }
 
-        function toggleLoader(show) {
-            elements.loading.classList.toggle('hidden', !show);
-        }
-
-        function renderDropdown(filter = "") {
-            const filtered = listInstitusi.filter(k => k.toLowerCase().includes(filter.toLowerCase()));
-            elements.instDropdown.innerHTML = '';
+        function processData(csv) {
+            // Split rows handling possible quoted commas in Google Sheets
+            const rows = csv.split('\n').filter(row => row.trim() !== '');
             
-            if (filtered.length === 0) {
-                elements.instDropdown.innerHTML = '<div class="px-4 py-3 text-sm text-slate-400 italic text-center">Institusi tidak ditemukan</div>';
-            } else {
-                filtered.forEach(k => {
-                    const item = document.createElement('div');
-                    item.className = "px-4 py-2.5 text-sm text-slate-700 cursor-pointer dropdown-item border-b border-slate-50 last:border-0 transition-colors";
-                    item.textContent = k;
-                    item.onclick = () => {
-                        activeInstitusi = k;
-                        elements.instSearch.value = k;
-                        elements.instDropdown.classList.add('hidden');
-                        elements.clearInst.classList.remove('hidden');
-                        applyFilters();
-                    };
-                    elements.instDropdown.appendChild(item);
-                });
-            }
-            elements.instDropdown.classList.remove('hidden');
-        }
-
-        function applyFilters() {
-            const search = elements.generalSearch.value.toLowerCase();
-            
-            filteredData = masterData.filter(d => {
-                const matchInst = activeInstitusi === "" || d.institusi === activeInstitusi;
-                const matchSearch = d.nama.toLowerCase().includes(search) || 
-                                   d.kelas.toLowerCase().includes(search) ||
-                                   d.username.toLowerCase().includes(search);
-                return matchInst && matchSearch;
+            masterData = rows.slice(1).map(row => {
+                // Simple split by comma (can be improved with regex if data has commas inside quotes)
+                const cols = row.split(',');
+                return {
+                    username: cols[0]?.trim() || '-',
+                    password: cols[1]?.trim() || '-',
+                    nama: cols[2]?.trim() || '-',
+                    ruang: cols[7]?.trim() || '-', // Kolom H (indeks 7)
+                    sekolah: cols[10]?.trim() || '-' // Kolom K (indeks 10)
+                };
             });
 
-            // Update Statistik Tampilan
-            elements.statTotalFiltered.textContent = filteredData.length;
-            elements.statActiveInst.textContent = activeInstitusi === "" ? "Semua Institusi" : activeInstitusi;
-
-            renderTable();
+            renderTable(masterData);
+            document.getElementById('loading').classList.add('hidden');
+            document.getElementById('tableContainer').classList.remove('hidden');
+            document.getElementById('rowCount').textContent = masterData.length;
+            lucide.createIcons();
         }
 
-        function renderTable() {
-            elements.tableBody.innerHTML = '';
+        function renderTable(data) {
+            const tbody = document.getElementById('tableBody');
+            const noResults = document.getElementById('noResults');
+            const tableContainer = document.getElementById('tableContainer');
+            
+            tbody.innerHTML = '';
 
-            if (filteredData.length === 0) {
-                elements.tableWrapper.classList.add('hidden');
-                elements.empty.classList.remove('hidden');
+            if (data.length === 0) {
+                noResults.classList.remove('hidden');
+                tableContainer.classList.add('hidden');
                 return;
             }
 
-            elements.empty.classList.add('hidden');
-            elements.tableWrapper.classList.remove('hidden');
+            noResults.classList.add('hidden');
+            tableContainer.classList.remove('hidden');
 
-            filteredData.forEach((row, idx) => {
+            data.forEach((item, index) => {
                 const tr = document.createElement('tr');
-                tr.className = "hover:bg-slate-50/80 transition-colors";
+                tr.className = "hover:bg-blue-50 transition-colors duration-150";
+                
                 tr.innerHTML = `
-                    <td class="px-6 py-4 text-xs font-mono text-slate-400 text-center">${idx + 1}</td>
-                    <td class="px-6 py-4 text-sm font-bold text-slate-800">${row.nama}</td>
-                    <td class="px-6 py-4 text-sm text-slate-600">${row.kelas}</td>
-                    <td class="px-6 py-4 text-sm font-mono text-blue-600">${row.username}</td>
-                    <td class="px-6 py-4 text-sm text-center">
-                        <div class="flex items-center justify-center gap-2">
-                            <span class="font-mono text-slate-300" id="pass-${idx}">••••••••</span>
-                            <button onclick="togglePass(${idx}, '${row.password}')" class="text-slate-300 hover:text-blue-500 transition-colors focus:outline-none">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
-                            </button>
-                        </div>
+                    <td class="px-6 py-4 text-sm text-gray-400 font-mono">${index + 1}</td>
+                    <td class="px-6 py-4 text-sm font-semibold text-gray-800">${item.nama}</td>
+                    <td class="px-6 py-4 text-sm text-gray-600">${item.sekolah}</td>
+                    <td class="px-6 py-4 text-sm text-gray-600 font-medium">
+                        <span class="bg-gray-100 px-2 py-1 rounded border border-gray-200 text-xs">${item.ruang}</span>
+                    </td>
+                    <td class="px-6 py-4 text-sm text-blue-700 font-mono bg-blue-50/50">${item.username}</td>
+                    <td class="px-6 py-4 text-sm text-red-600 font-mono bg-red-50/50">${item.password}</td>
+                    <td class="px-6 py-4 text-center">
+                        <button onclick="copyRow('${item.username}', '${item.password}')" 
+                                class="inline-flex items-center text-blue-600 hover:text-blue-800 focus:outline-none p-2 rounded-full hover:bg-white transition-all shadow-sm" 
+                                title="Salin Akun">
+                            <i data-lucide="copy" class="h-4 w-4"></i>
+                        </button>
                     </td>
                 `;
-                elements.tableBody.appendChild(tr);
+                tbody.appendChild(tr);
             });
+            lucide.createIcons();
         }
 
-        window.togglePass = (idx, val) => {
-            const el = document.getElementById(`pass-${idx}`);
-            el.textContent = el.textContent === '••••••••' ? val : '••••••••';
-            el.classList.toggle('text-slate-300');
-            el.classList.toggle('text-slate-700');
-        };
+        // Search logic
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+            const searchTerm = e.target.value.toLowerCase();
+            const filtered = masterData.filter(item => 
+                item.nama.toLowerCase().includes(searchTerm) || 
+                item.sekolah.toLowerCase().includes(searchTerm) ||
+                item.ruang.toLowerCase().includes(searchTerm) ||
+                item.username.toLowerCase().includes(searchTerm)
+            );
+            renderTable(filtered);
+            document.getElementById('rowCount').textContent = filtered.length;
+        });
 
-        function exportPDF() {
-            const { jsPDF } = window.jspdf;
-            const doc = new jsPDF('p', 'mm', 'a4');
+        // Copy utility
+        function copyRow(user, pass) {
+            const text = `Username: ${user}\nPassword: ${pass}`;
+            const dummy = document.createElement("textarea");
+            document.body.appendChild(dummy);
+            dummy.value = text;
+            dummy.select();
+            document.execCommand("copy");
+            document.body.removeChild(dummy);
             
-            doc.setFontSize(16);
-            doc.text("Laporan Data Akses Pengguna", 14, 20);
-            
-            doc.setFontSize(10);
-            doc.setTextColor(100);
-            const subTitle = activeInstitusi ? `Institusi: ${activeInstitusi}` : "Semua Institusi";
-            doc.text(`${subTitle} | Total: ${filteredData.length} Peserta | ${new Date().toLocaleString('id-ID')}`, 14, 28);
-
-            const tableRows = filteredData.map((d, i) => [i + 1, d.nama, d.kelas, d.username, d.password]);
-
-            doc.autoTable({
-                startY: 35,
-                head: [['No', 'Nama Lengkap', 'Kelas', 'Username', 'Password']],
-                body: tableRows,
-                theme: 'striped',
-                headStyles: { fillColor: [51, 65, 85] },
-                columnStyles: {
-                    0: { cellWidth: 10, halign: 'center' },
-                    4: { fontStyle: 'bold' }
-                },
-                styles: { fontSize: 8 }
-            });
-
-            doc.save(`Data_MGMP_${activeInstitusi || 'Semua'}.pdf`);
+            // Toast feedback
+            const toast = document.createElement('div');
+            toast.className = "fixed bottom-5 right-5 bg-blue-600 text-white px-6 py-3 rounded-xl shadow-2xl text-sm font-medium z-50 animate-bounce flex items-center gap-2";
+            toast.innerHTML = '<i data-lucide="check-circle" class="h-4 w-4"></i> Data akun berhasil disalin!';
+            document.body.appendChild(toast);
+            lucide.createIcons();
+            setTimeout(() => toast.remove(), 2500);
         }
 
-        elements.instSearch.addEventListener('input', (e) => {
-            renderDropdown(e.target.value);
-            if (!e.target.value) {
-                activeInstitusi = "";
-                elements.clearInst.classList.add('hidden');
-                applyFilters();
-            }
-        });
-
-        elements.instSearch.addEventListener('focus', () => renderDropdown(elements.instSearch.value));
-        
-        document.addEventListener('click', (e) => {
-            if (!e.target.closest('.relative')) elements.instDropdown.classList.add('hidden');
-        });
-
-        elements.clearInst.addEventListener('click', () => {
-            activeInstitusi = "";
-            elements.instSearch.value = "";
-            elements.clearInst.classList.add('hidden');
-            applyFilters();
-        });
-
-        elements.generalSearch.addEventListener('input', applyFilters);
-        document.getElementById('refreshBtn').addEventListener('click', initData);
-        document.getElementById('exportPdfBtn').addEventListener('click', exportPDF);
-
-        window.onload = initData;
+        window.onload = fetchData;
     </script>
 </body>
 </html>
